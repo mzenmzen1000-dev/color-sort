@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رتّب الألوان</title>
+<meta name="claude:search" content="لعبة ألغاز عربية لترتيب الكرات الملونة في أنابيب (Ball Sort). اللاعب ينقل الكرات حتى يصبح كل أنبوب بلون واحد، مع مراحل تزداد صعوبة وزر تراجع.">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8ecff;--ink:#1d1650;--glass:#ffffffb0;--edge:#8f8ad0;--go:#ffc53d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1d1650;--ink:#f2f0ff;--glass:#ffffff14;--edge:#7d74c9}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1d1650;--ink:#f2f0ff;--glass:#ffffff14;--edge:#7d74c9}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;text-align:center;padding:16px}
+h1{font:400 2.6rem Lalezar,Cairo,sans-serif;margin:0}
+p{margin:4px 0;min-height:1.6em}
+#board{display:flex;flex-wrap:wrap;justify-content:center;gap:40px 12px;max-width:380px;margin:36px auto}
+.tube{width:56px;height:208px;display:flex;flex-direction:column-reverse;align-items:center;padding:4px;background:var(--glass);border:3px solid var(--edge);border-top:0;border-radius:0 0 30px 30px;cursor:pointer}
+.ball{width:44px;height:44px;margin-top:4px;flex:none;border-radius:50%;display:grid;place-items:center;color:#1d1650;font-size:20px;box-shadow:inset -5px -6px 0 #0003,inset 4px 4px 0 #fff5}
+.sel .ball:last-child{transform:translateY(-30px)}
+.ball{transition:transform .15s}
+button{font:600 1rem Cairo,Tahoma,sans-serif;border:0;border-radius:14px;padding:10px 16px;margin:4px;background:var(--go);color:#1d1650;cursor:pointer}
+button:disabled{opacity:.45}
+button:focus-visible,.tube:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+#ad{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:5}
+#home{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:4}
+#home[hidden],#ad[hidden]{display:none}
+#home h1{font-size:3.6rem}
+#play{font-size:1.5rem;padding:14px 56px}
+</style>
+</head>
+<body>
+<div id="home"><h1>رتّب الألوان</h1><p>من MAZEN_GAMER</p><button id="play">العب</button></div>
+<div id="ad" role="dialog" aria-modal="true" hidden><h1>مكان الإعلان</h1><p>إعلان تجريبي، مفيش ربح حقيقي</p><button id="close"></button></div>
+<h1>رتّب الألوان</h1>
+<p id="info"></p>
+<div id="board"></div>
+<p id="msg" aria-live="polite"></p>
+<button id="undo">تراجع</button>
+<button id="again">إعادة المرحلة</button>
+<button id="extra">أنبوبة زيادة (إعلان تجريبي)</button>
+<button id="next" hidden>المرحلة التالية</button>
+<script>
+const COL=['#ff5d73','#4cc9f0','#ffd23f','#6ee07a','#b98cff','#ff9f43','#f4f4f8'];
+const SYM=['★','●','▲','■','◆','♥','✚'];
+const $=id=>document.getElementById(id);
+let level=1;try{level=+localStorage.getItem('lvl')||1}catch(e){}
+let tubes,start,hist,sel,moves,used;
+const done=t=>!t.length||(t.length===4&&t.every(c=>c===t[0]));
+const can=(a,b)=>a!==b&&a.length&&b.length<4&&(!b.length||b[b.length-1]===a[a.length-1]);
+function solvable(s){
+  const seen=new Set();let n=0;
+  (function(){})();
+  function go(t){
+    if(t.every(done))return true;
+    const k=t.map(x=>x.join('')).sort().join('|');
+    if(seen.has(k)||++n>20000)return false;
+    seen.add(k);
+    for(const a of t)for(const b of t){
+      if(!can(a,b)||done(a))continue;
+      b.push(a.pop());const r=go(t);a.push(b.pop());
+      if(r)return true;
+    }
+    return false;
+  }
+  return go(s.map(x=>x.slice()));
+}
+function make(){
+  const n=Math.min(3+Math.floor((level-1)/2),7);
+  let s;
+  do{
+    const b=[];for(let c=0;c<n;c++)b.push(c,c,c,c);
+    for(let i=b.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[b[i],b[j]]=[b[j],b[i]]}
+    s=[];for(let i=0;i<n;i++)s.push(b.slice(i*4,i*4+4));
+    s.push([],[]);
+  }while(s.some(t=>t.length&&done(t))||!solvable(s));
+  start=s;reset();
+}
+function reset(){tubes=start.map(t=>t.slice());hist=[];sel=null;moves=0;used=false;draw()}
+function draw(){
+  const win=tubes.every(done);
+  $('info').textContent=`المرحلة ${level}، عدد الحركات ${moves}`;
+  $('board').innerHTML='';
+  tubes.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='tube'+(sel===i?' sel':'');d.tabIndex=0;d.setAttribute('role','button');
+    d.setAttribute('aria-label','أنبوبة '+(i+1)+' '+t.map(c=>SYM[c]).join(' '));
+    t.forEach(c=>{const x=document.createElement('div');x.className='ball';x.style.background=COL[c];x.textContent=SYM[c];d.append(x)});
+    d.onclick=()=>tap(i);
+    d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(i)}};
+    $('board').append(d);
+  });
+  $('msg').textContent=win?'كسبت! خلصت المرحلة':'دوس على أنبوبة، وبعدين على المكان اللي هتنقل له';
+  $('next').hidden=!win;
+  $('undo').disabled=!hist.length||win;
+  $('extra').disabled=used||win;
+}
+function tap(i){
+  if(tubes.every(done))return;
+  if(sel===null){if(tubes[i].length)sel=i}
+  else if(can(tubes[sel],tubes[i])){tubes[i].push(tubes[sel].pop());hist.push([sel,i]);moves++;sel=null}
+  else sel=(sel===i||!tubes[i].length)?null:i;
+  draw();
+}
+$('undo').onclick=()=>{const [a,b]=hist.pop();tubes[a].push(tubes[b].pop());moves++;sel=null;draw()};
+$('again').onclick=reset;
+$('extra').onclick=()=>{used=true;tubes.push([]);draw()};
+function showAd(){
+  let s=3;const b=$('close');$('ad').hidden=false;b.disabled=true;b.textContent='تخطي بعد '+s;
+  const t=setInterval(()=>{if(--s){b.textContent='تخطي بعد '+s}else{clearInterval(t);b.disabled=false;b.textContent='تخطي الإعلان';b.focus()}},1000);
+}
+$('next').onclick=()=>{
+  level++;try{localStorage.setItem('lvl',level)}catch(e){}make();showAd();
+};
+$('play').onclick=()=>{$('home').hidden=true};
+showAd();
+$('close').onclick=()=>{$('ad').hidden=true};
+make();
+</script>
+</body>
+</html>
